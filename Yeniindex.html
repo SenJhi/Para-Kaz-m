@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Madenci Kulübesi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f6;--panel:#fff;--line:#cdd5e3;--text:#1b2230;--muted:#5a667f;--coin:#a56a00;--power:#0b7f78;--accent:#d98a00;--onaccent:#1b2230;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#1b2230;--panel:#252e41;--line:#3a4660;--text:#eef1f7;--muted:#9aa6bf;--coin:#f2b84b;--power:#5ad1c9;--accent:#f2b84b;--err:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1,h2,.num{font-family:"Chakra Petch",system-ui,sans-serif}
+h1{font-size:1.5rem;margin:8px 0 4px}h2{font-size:1.15rem;margin:0 0 10px}
+.sub,.note{color:var(--muted);font-size:.9rem}.sub{margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat span{display:block;color:var(--muted);font-size:.8rem}.stat b{font-size:1.25rem}
+#coin{color:var(--coin)}#pow{color:var(--power)}
+.bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.slot{aspect-ratio:1;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.7rem;text-align:center;color:var(--muted);padding:2px}
+.slot.on{border:1px solid var(--power);color:var(--power);background:var(--bg)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}.row small{display:block;color:var(--muted)}
+button{font:500 .95rem "IBM Plex Sans",system-ui,sans-serif;background:var(--accent);color:var(--onaccent);border:0;border-radius:8px;padding:9px 14px;cursor:pointer;min-height:40px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,.cell:focus-visible,input:focus-visible{outline:3px solid var(--power);outline-offset:2px}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+input{width:100%;font:inherit;padding:10px;margin:0 0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.cell{aspect-ratio:1.4;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0;min-height:0}
+.cell.lit{background:var(--power);border-color:var(--power)}
+#toast{min-height:1.4em;color:var(--power);font-weight:500;margin:4px 0 10px}#toast.err{color:var(--err)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hide{display:none}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .25s linear}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div><h1>Madenci Kulübesi</h1><p class="sub">Miner al, blok ödülü kazan. Puanlar sanaldır; gerçek para veya kripto yoktur.</p></div><button class="ghost hide" id="out">Çıkış</button></div>
+<div id="toast" role="status"></div>
+
+<section id="auth" class="panel hide">
+  <div class="tabs"><button id="tlogin">Giriş</button><button id="tsign" class="ghost">Kayıt</button></div>
+  <div id="unamebox" class="hide"><label for="uname">Kullanıcı adı</label><input id="uname" maxlength="20" autocomplete="username"></div>
+  <label for="email">E-posta</label><input id="email" type="email" autocomplete="email">
+  <label for="pass">Şifre (en az 6 karakter)</label><input id="pass" type="password" autocomplete="current-password">
+  <button id="go">Giriş yap</button>
+</section>
+
+<div id="app" class="hide">
+<section class="panel">
+  <div class="note" id="who"></div>
+  <div class="stats" style="margin-top:8px">
+    <div class="stat"><span>Puan</span><b class="num" id="coin">0</b></div>
+    <div class="stat"><span>Hash gücü</span><b class="num" id="pow">0</b></div>
+    <div class="stat"><span>Puan / sn</span><b class="num" id="rate">0</b></div>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+  <div class="note" id="blocknote" style="margin-top:6px"></div>
+  <div class="note" id="boostnote"></div>
+</section>
+
+<section class="panel">
+  <h2>Günlük giriş ödülü</h2>
+  <div class="row"><div><span id="dailymain">Yükleniyor</span><small id="dailysub"></small></div><button id="dailybtn" disabled>Ödülü al</button></div>
+</section>
+
+<section class="panel">
+  <h2>Günlük görevler <span class="note">(her gün 00:00 TSİ’de yenilenir)</span></h2>
+  <div id="quests"></div>
+</section>
+
+<section class="panel">
+  <h2>Rafın <span id="slotinfo" class="note"></span></h2>
+  <div class="rack" id="rack"></div>
+  <div class="row"><div>Raf genişlet<small id="slotcost"></small></div><button id="slotbtn">Slot ekle</button></div>
+</section>
+
+<section class="panel"><h2>Miner mağazası</h2><div id="shop"></div></section>
+
+<section class="panel">
+  <h2>Hız oyunu: güç bonusu kazan</h2>
+  <p class="note" style="margin-top:0">20 saniye boyunca yanan kutuya dokun. Doğru +1, yanlış −1. Skor × 4 kadar yüzde (en çok %100) güç bonusu 60 saniye sürer. Oyunlar arasında 2 dakika bekleme var.</p>
+  <div class="stats"><div class="stat"><span>Skor</span><b class="num" id="score">0</b></div><div class="stat"><span>Kalan süre</span><b class="num" id="time">20</b></div></div>
+  <div class="grid" id="grid"></div>
+  <button id="start">Oyunu başlat</button>
+</section>
+
+<section class="panel"><h2>Liderlik tablosu</h2><div id="board"></div><button class="ghost" id="bref" style="margin-top:10px">Yenile</button></section>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+var SB_URL="https://xdehejypjnddfdjgeuxo.supabase.co";
+var SB_KEY="sb_publishable_Ucz-i1v8ZAVVTE1iQOqjLw_Hwt0wh7b";
+var sb=supabase.createClient(SB_URL,SB_KEY);
+var $=function(i){return document.getElementById(i)};
+var fmt=function(n,d){return Number(n).toLocaleString("tr-TR",{maximumFractionDigits:d||0})};
+var MINERS=[],OWN={},P=null,syncAt=Date.now(),busy=false,mode="login",uid=null,tick=0,toastT;
+
+function toast(t,err){var e=$("toast");e.textContent=t;e.className=err?"err":"";clearTimeout(toastT);toastT=setTimeout(function(){e.textContent=""},4000)}
+function used(){return Object.keys(OWN).reduce(function(a,k){return a+OWN[k]},0)}
+function power(){return MINERS.reduce(function(a,m){return a+(OWN[m.id]||0)*m.hash},0)}
+function boostOn(){return P&&P.boost_until&&new Date(P.boost_until).getTime()>Date.now()}
+function mult(){return boostOn()?1+P.boost_pct/100:1}
+function rate(){return power()*mult()/20}
+function shown(){return P.coin+rate()*Math.min(86400,(Date.now()-syncAt)/1000)}
+function slotCost(){return 100*Math.pow(2,P.slots-4)}
+
+/* giriş / kayıt */
+function setMode(m){mode=m;$("unamebox").classList.toggle("hide",m!=="sign");$("go").textContent=m==="sign"?"Kayıt ol":"Giriş yap";
+ $("tlogin").className=m==="login"?"":"ghost";$("tsign").className=m==="sign"?"":"ghost";
+ $("pass").autocomplete=m==="sign"?"new-password":"current-password"}
+$("tlogin").onclick=function(){setMode("login")};$("tsign").onclick=function(){setMode("sign")};
+$("go").onclick=async function(){
+ var email=$("email").value.trim(),pw=$("pass").value;
+ if(!email||pw.length<6){toast("E-posta ve en az 6 karakterli şifre gir.",1);return}
+ $("go").disabled=true;var r;
+ if(mode==="sign"){
+  var un=$("uname").value.trim();if(un.length<3){toast("Kullanıcı adı en az 3 karakter olmalı.",1);$("go").disabled=false;return}
+  r=await sb.auth.signUp({email:email,password:pw,options:{data:{username:un}}});
+  if(!r.error&&!r.data.session)toast("Kayıt alındı. E-postandaki onay bağlantısına dokunup giriş yap.");
+ }else r=await sb.auth.signInWithPassword({email:email,password:pw});
+ $("go").disabled=false;
+ if(r.error)toast(r.error.message,1);
+};
+$("out").onclick=function(){sb.auth.signOut()};
+sb.auth.onAuthStateChange(function(ev,s){
+ var id=s&&s.user?s.user.id:null;
+ if(id===uid&&ev!=="SIGNED_OUT")return;
+ uid=id;
+ if(id){$("auth").classList.add("hide");$("app").classList.remove("hide");$("out").classList.remove("hide");setTimeout(loadAll,0)}
+ else{$("auth").classList.remove("hide");$("app").classList.add("hide");$("out").classList.add("hide");P=null}
+});
+sb.auth.getSession().then(function(r){if(!r.data.session)$("auth").classList.remove("hide")});
+
+/* veri */
+async function refreshOwn(){var r=await sb.from("user_miners").select("miner_id,qty");OWN={};(r.data||[]).forEach(function(x){OWN[x.miner_id]=x.qty})}
+async function loadAll(){
+ var c=await sb.rpc("claim");
+ if(c.error){toast("Profil yüklenemedi: "+c.error.message,1);return}
+ P=c.data;syncAt=Date.now();
+ var m=await sb.from("miners").select("*").order("id");MINERS=m.data||[];
+ await refreshOwn();buildShop();render();loadBoard();loadDaily();
+}
+async function act(fn,args,ok){
+ if(busy)return;busy=true;
+ var r=await sb.rpc(fn,args);busy=false;
+ if(r.error){toast(r.error.message,1);return null}
+ if(r.data&&r.data.coin!==undefined){P=r.data;syncAt=Date.now()}
+ if(ok)toast(ok);
+ await refreshOwn();render();loadQuests();return r.data||true;
+}
+function buildShop(){
+ var s=$("shop");s.innerHTML="";
+ MINERS.forEach(function(m){
+  var r=document.createElement("div");r.className="row";
+  var d=document.createElement("div");d.appendChild(document.createTextNode(m.name));
+  var sm=document.createElement("small");sm.id="info"+m.id;d.appendChild(sm);
+  var b=document.createElement("button");b.id="buy"+m.id;b.textContent="Satın al";
+  b.onclick=function(){act("buy_miner",{p_miner:m.id},m.name+" rafa eklendi.")};
+  r.appendChild(d);r.appendChild(b);s.appendChild(r)});
+}
+function render(){
+ if(!P)return;
+ var c=shown();
+ $("who").textContent=P.username;
+ $("coin").textContent=fmt(c);$("pow").textContent=fmt(power()*mult());$("rate").textContent=fmt(rate(),2);
+ $("slotinfo").textContent="("+used()+"/"+P.slots+" slot dolu)";
+ var rk=$("rack");rk.innerHTML="";var list=[];
+ MINERS.forEach(function(m){for(var k=0;k<(OWN[m.id]||0);k++)list.push(m.name)});
+ for(var s=0;s<P.slots;s++){var d=document.createElement("div");
+  if(s<list.length){d.className="slot on";d.textContent=list[s]}else{d.className="slot";d.textContent="boş"}rk.appendChild(d)}
+ MINERS.forEach(function(m){var i=$("info"+m.id);if(!i)return;
+  i.textContent=fmt(m.hash)+" güç · "+fmt(m.price)+" puan · sende: "+(OWN[m.id]||0);
+  $("buy"+m.id).disabled=c<m.price||used()>=P.slots});
+ var full=P.slots>=16;
+ $("slotcost").textContent=full?"En yüksek kapasiteye ulaştın":fmt(slotCost())+" puan";
+ $("slotbtn").disabled=full||c<slotCost();
+ var left=boostOn()?Math.ceil((new Date(P.boost_until).getTime()-Date.now())/1000):0;
+ $("boostnote").textContent=left?"Bonus aktif: +%"+P.boost_pct+" güç, "+left+" sn kaldı":"";
+}
+$("slotbtn").onclick=function(){act("add_slot",{},"Rafa 1 slot eklendi.")};
+
+/* blok döngüsü: her 10 sn sunucudan ödülü al */
+setInterval(async function(){
+ if(!P)return;
+ tick=(tick+1)%10;
+ $("prog").style.width=(tick*10)+"%";
+ $("blocknote").textContent="Sonraki blok: "+(10-tick)+" sn";
+ if(tick===0&&!busy){
+  var before=shown();busy=true;var r=await sb.rpc("claim");busy=false;
+  if(!r.error){P=r.data;syncAt=Date.now();var d=P.coin-before;if(d>0.5)toast("Blok bulundu: +"+fmt(Math.max(0,d),1)+" puan");loadQuests()}
+ }
+ render();
+},1000);
+
+/* mini oyun: başlangıç ve bitiş sunucuda doğrulanır */
+var g={on:false,score:0,t:20,lit:-1,iv:null};
+for(var c=0;c<9;c++){(function(c){var b=document.createElement("button");b.className="cell";b.setAttribute("aria-label","Kutu "+(c+1));
+ b.onclick=function(){if(!g.on)return;g.score=c===g.lit?g.score+1:Math.max(0,g.score-1);$("score").textContent=g.score;light()};
+ $("grid").appendChild(b)})(c)}
+function light(){var n;do{n=Math.floor(Math.random()*9)}while(n===g.lit);g.lit=n;
+ var cs=$("grid").children;for(var i=0;i<9;i++)cs[i].classList.toggle("lit",i===n)}
+$("start").onclick=async function(){
+ $("start").disabled=true;
+ var r=await sb.rpc("start_game");
+ if(r.error){toast(r.error.message,1);$("start").disabled=false;return}
+ g={on:true,score:0,t:20,lit:-1,iv:null};$("score").textContent=0;$("time").textContent=20;light();
+ g.iv=setInterval(async function(){g.t--;$("time").textContent=g.t;
+  if(g.t<=0){clearInterval(g.iv);g.on=false;
+   var cs=$("grid").children;for(var i=0;i<9;i++)cs[i].classList.remove("lit");
+   var sc=g.score;
+   await new Promise(function(ok){setTimeout(ok,1200)});
+   var d=await act("finish_game",{p_score:sc});
+   if(d&&d!==true)toast("Skor "+sc+": 60 sn boyunca +%"+d.boost_pct+" güç.");
+   $("start").disabled=false}},1000)};
+
+/* günlük ödül ve görevler */
+var DAILY=null;
+async function loadDaily(){
+ var r=await sb.rpc("daily_info");
+ if(r.error||!r.data||!r.data.length){$("dailymain").textContent="Günlük ödül yüklenemedi.";$("dailysub").textContent="";return}
+ DAILY=r.data[0];renderDaily();loadQuests();
+}
+function renderDaily(){
+ if(!DAILY)return;
+ if(DAILY.can_claim){
+  $("dailymain").textContent="Gün "+DAILY.next_streak+" ödülü: "+fmt(DAILY.next_reward)+" puan";
+  $("dailysub").textContent="Üst üste giriş: "+DAILY.streak+" gün. Ödül 7. güne kadar artar.";
+  $("dailybtn").disabled=false;
+ }else{
+  $("dailymain").textContent="Bugünün ödülünü aldın";
+  $("dailysub").textContent="Seri: "+DAILY.streak+" gün. Yarınki ödül: "+fmt(DAILY.next_reward)+" puan";
+  $("dailybtn").disabled=true;
+ }
+}
+$("dailybtn").onclick=async function(){
+ var d=await act("claim_daily",{},"Günlük giriş ödülü alındı.");
+ if(d)loadDaily();
+};
+async function loadQuests(){
+ var r=await sb.rpc("my_quests");var q=$("quests");
+ if(r.error){q.textContent="Görevler yüklenemedi.";return}
+ q.innerHTML="";
+ (r.data||[]).forEach(function(x){
+  var row=document.createElement("div");row.className="row";
+  var d=document.createElement("div");d.appendChild(document.createTextNode(x.title));
+  var s=document.createElement("small");
+  s.textContent=Math.min(x.progress,x.target)+" / "+x.target+" · ödül: "+fmt(x.reward)+" puan";
+  d.appendChild(s);
+  var b=document.createElement("button");
+  b.textContent=x.claimed?"Alındı":"Ödülü al";
+  b.disabled=x.claimed||x.progress<x.target;
+  b.onclick=function(){act("claim_quest",{p_key:x.quest_key},"Görev ödülü alındı: +"+fmt(x.reward)+" puan")};
+  row.appendChild(d);row.appendChild(b);q.appendChild(row);
+ });
+}
+
+/* liderlik */
+async function loadBoard(){
+ var r=await sb.rpc("leaderboard");var b=$("board");b.innerHTML="";
+ if(r.error){b.textContent="Liste yüklenemedi.";return}
+ (r.data||[]).forEach(function(x,i){
+  var row=document.createElement("div");row.className="row";
+  var n=document.createElement("div");n.textContent=(i+1)+". "+x.username;
+  var p=document.createElement("b");p.className="num";p.textContent=fmt(x.power)+" güç";
+  row.appendChild(n);row.appendChild(p);b.appendChild(row)});
+}
+$("bref").onclick=loadBoard;
+setMode("login");
+</script>
+</body>
+</html>
